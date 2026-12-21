@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Webfont Converter</title>
+    <meta name="description" content="Convert OTF and TTF fonts to WOFF and WOFF2 in your browser." />
+    <link rel="icon" href="/favicon.ico" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Webfont Converter</h1>
+      <p class="lede">Turn OTF and TTF fonts into WOFF and WOFF2. Your files never leave this browser.</p>
+
+      <input id="files" type="file" accept=".otf,.ttf" multiple />
+      <label id="drop" for="files"><strong>Choose fonts</strong> or drop them here</label>
+
+      <section id="summary" aria-label="Conversion" hidden>
+        <p id="status" role="status"></p>
+        <progress id="progress" aria-label="Conversion progress"></progress>
+        <div class="actions">
+          <button id="zip" type="button" disabled>Download all as ZIP</button>
+          <button id="clear" type="button" class="quiet">Clear</button>
+        </div>
+      </section>
+
+      <ul id="fonts"></ul>
+
+      <template id="row">
+        <li>
+          <h2></h2>
+          <p class="source"></p>
+          <p class="downloads">
+            <span data-format="woff">WOFF…</span>
+            <span data-format="woff2">WOFF2…</span>
+          </p>
+          <p class="error" role="alert" hidden></p>
+        </li>
+      </template>
+    </main>
+
+    <footer>
+      <p>
+        This tool is for personal use only. Make sure you have the rights or licenses to convert and use your fonts, and
+        do not use it to violate font licensing agreements or copyright laws. You are responsible for following all font
+        usage restrictions. All rights to converted fonts belong to their respective owners or licensees.
+      </p>
+      <p>
+        Created by <a href="https://www.linkedin.com/in/austinthesing">Austin Thesing</a> /
+        <a href="https://twitter.com/austinthesing">@austinthesing</a>
+      </p>
+    </footer>
+  </body>
+</html>
