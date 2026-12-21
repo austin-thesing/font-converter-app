@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dxd-font-converter",
+  "compatibility_date": "2026-12-21",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Takes over this one path. The main site’s Worker serves the rest of the domain, and adds the
+  // final slash when it’s missing.
+  "routes": [{ "pattern": "designxdevelop.com/tools/font-converter/*", "zone_name": "designxdevelop.com" }],
+  "assets": { "directory": "./dist", "base_path": "/tools/font-converter" }
+}

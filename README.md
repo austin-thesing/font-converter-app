@@ -24,9 +24,15 @@ Before committing, run `bun run typecheck`, `bun run lint`, `bun run test` and `
 
 ## Host it
 
-Publish `dist/` on any static host. All asset paths are relative, so it also works in a directory such
-as `/webfont-converter/`. Redirect the address without the final slash to the one with it, or the
-assets won’t load. The header and footer link to designxdevelop.com.
+It is a static Cloudflare Worker at `designxdevelop.com/tools/font-converter/`. The route in
+`wrangler.jsonc` takes over that path, and the main site’s Worker serves everything else. The main site
+also adds the final slash when it is missing.
+
+`bun run deploy` builds and publishes it. It needs a Wrangler login for the Design X Develop account.
+Check the build without publishing with `bun run build && bunx wrangler deploy --dry-run`.
+
+To move it, change the path in `wrangler.jsonc`, `public/_headers` and the canonical link in
+`index.html`. All other paths are relative.
 
 ## Analytics
 
