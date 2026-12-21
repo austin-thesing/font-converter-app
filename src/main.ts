@@ -1,4 +1,5 @@
 import "./theme";
+import { track } from "./analytics";
 import { count, createQueue, type Format, type Font, makeZip, output } from "./queue";
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
@@ -76,7 +77,10 @@ function cell(font: Font, format: Format) {
     button.append($("#zip svg").cloneNode(true));
     button.title = file.name;
     button.setAttribute("aria-label", `Download ${file.name}, ${size(file.size)}`);
-    button.onclick = () => save(file);
+    button.onclick = () => {
+      save(file);
+      track("webfont_downloaded", { format });
+    };
     return button;
   }
   if (font.state === "waiting") return element("div", "file", label, "Waiting…");
@@ -128,6 +132,18 @@ function setText(node: HTMLElement, text: string) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+const reported = new WeakSet<Font>();
+/** Sent once for each group of fonts that finishes. */
+function report() {
+  const batch = queue.fonts.filter((font) => !reported.has(font));
+  if (!batch.length) return;
+  for (const font of batch) reported.add(font);
+  const { total, complete, partial, failed, canceled } = count(batch);
+  const source = ({ file }: Font) => /\.(otf|ttf|woff2?|svg)$/i.exec(file.name)?.[1].toLowerCase() ?? "other";
+  const sources = [...new Set(batch.map(source))];
+  track("webfonts_converted", { total, complete, partial, failed, canceled, sources });
+}
+
 function renderSummary() {
   const all = [...queue.fonts];
   const { total, settled, complete, partial, failed, canceled } = count(all);
@@ -161,6 +177,7 @@ function renderSummary() {
   $(".results").hidden = !total;
   zip.hidden = running || !ready;
   setText(reset, running ? "Cancel" : "Clear");
+  if (!running) report();
   $(".batch__meter").style.width = `${total ? (100 * settled) / total : 0}%`;
 }
 
@@ -193,6 +210,7 @@ zip.onclick = async () => {
   try {
     const files = queue.fonts.flatMap((font) => font.formats.flatMap((format) => output(font, format) ?? []));
     save(new File([await makeZip(files)], "webfonts.zip", { type: "application/zip" }));
+    track("webfont_zip_downloaded", { files: files.length });
   } catch {
     const message = "The ZIP could not be made. Download the files one at a time.";
     setText($("#detail"), message);

@@ -1,7 +1,6 @@
 # Webfont Converter
 
-Converts fonts in the browser. Nothing is uploaded, and there is no server, account, analytics or
-history. A tool by [Design X Develop](https://designxdevelop.com/).
+Converts fonts in the browser. Fonts are never uploaded, and there is no server, account or history. A tool by [Design X Develop](https://designxdevelop.com/).
 
 | You add | You get |
 | --- | --- |
@@ -28,6 +27,13 @@ Before committing, run `bun run typecheck`, `bun run lint`, `bun run test` and `
 Publish `dist/` on any static host. All asset paths are relative, so it also works in a directory such
 as `/webfont-converter/`. Redirect the address without the final slash to the one with it, or the
 assets won’t load. The header and footer link to designxdevelop.com.
+
+## Analytics
+
+On designxdevelop.com the page uses the main site’s PostHog project and shares its Accept or Decline
+choice. Nothing loads before a visitor accepts, or on any other address. It sends page views, counts and
+formats. Click recording and session replay are off here, because they would send font names and the
+specimen text. See `src/analytics.ts`.
 
 ## How it works
 

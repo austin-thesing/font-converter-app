@@ -591,6 +591,42 @@ button.file:is(:hover, :focus-visible) { background: var(--color-surface-overlay
 .has-fonts .workspace { margin-top: var(--space-lg); }
 .page.has-fonts { padding-top: var(--space-xl); }
 
+/* The same banner as the main site. */
+.consent {
+  position: fixed;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  right: max(1.25rem, env(safe-area-inset-right));
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.75rem 0.875rem 0.75rem 1.125rem;
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-base);
+  box-shadow: var(--shadow-paper);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.consent p { color: var(--color-text-primary); font-weight: 530; }
+.consent a { color: var(--color-text-muted); text-decoration: underline; font-size: 0.8125rem; }
+.consent a:hover { color: var(--color-link); }
+.consent__actions { display: flex; gap: 0.5rem; }
+.consent button {
+  min-height: 2.75rem;
+  padding: 0.625rem 0.8125rem;
+  border: 0.0625rem solid var(--color-border);
+  color: var(--color-text-primary);
+  font: 500 0.75rem/1.4 var(--font-mono);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.consent button:hover { border-color: var(--color-border-hover); }
+@media (max-width: 30rem) {
+  .consent { inset-inline: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); justify-content: space-between; gap: 0.5rem; }
+}
+
 .drag {
   position: fixed;
   inset: 0;
