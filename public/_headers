@@ -1,0 +1,10 @@
+# The same as the main site
+/tools/font-converter/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+
+# File names here change with their content.
+/tools/font-converter/assets/*
+  Cache-Control: public, max-age=31536000, immutable

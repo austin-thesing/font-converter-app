@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f9f8">
+<title>Webfont Converter by Design X Develop</title>
+<meta name="description" content="Convert OTF, TTF and SVG fonts to WOFF and WOFF2, or webfonts back to OTF and TTF, in your browser. Your fonts stay on your device.">
+<link rel="canonical" href="https://designxdevelop.com/tools/font-converter/">
+<link rel="icon" href="./favicon.ico">
+<link rel="stylesheet" href="./src/style.css">
+<script>
+  try {
+    const saved = localStorage.getItem('dxd_theme')
+    if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved
+  } catch {}
+</script>
+<script type="module" src="./src/main.ts"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="container">
+  <div class="bar">
+    <a href="#main-content" class="logo">Webfont Converter</a>
+    <a href="https://designxdevelop.com/" class="maker">by <span class="wordmark">Design<svg width="40" height="32" viewBox="0 0 40 32" fill="currentColor" aria-hidden="true">
+  <path d="M0 0H5C14.4 0 18.8 6.5 18.8 16S14.4 32 5 32H0L11.5 16Z" />
+  <path d="M0 0H5C14.4 0 18.8 6.5 18.8 16S14.4 32 5 32H0L11.5 16Z" transform="translate(40 0) scale(-1 1)" />
+</svg><span class="sr-only"> X </span>Develop</span></a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false">
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M20.9 14.1A9.13 9.13 0 0 1 9.88 3.1 9.1 9.1 0 1 0 20.9 14.1Z" />
+    </svg>
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="12" cy="12" r="4.25" />
+      <path d="M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M19.4 4.6l-1.8 1.8M6.4 17.6l-1.8 1.8" />
+    </svg>
+  </button>
+  </div>
+</header>
+<main class="container page" id="main-content" tabindex="-1">
+  <!-- Shared by the proof sheet and the drag screen. Patterns don’t draw from inside a hidden element. -->
+  <svg class="proof__defs" aria-hidden="true">
+        <defs>
+          <path id="letter" d="M223 -12Q141 -12 92.5 26Q44 64 44 132Q44 200 84 239Q124 278 211 294L399 329Q399 396 367.5 429Q336 462 273 462Q218 462 186 437.5Q154 413 142 367L53 374Q68 449 125.5 495.5Q183 542 273 542Q375 542 429 484.5Q483 427 483 326L483 107Q483 89 489.5 81.5Q496 74 511 74L532 74L532 0Q528 -1 519 -1.5Q510 -2 500 -2Q464 -2 441.5 9.5Q419 21 409 45.5Q399 70 399 110L409 108Q402 74 375 46.5Q348 19 308 3.5Q268 -12 223 -12ZM231 62Q284 62 321.5 82.5Q359 103 379 138.5Q399 174 399 218L399 256L227 224Q173 214 152.5 193.5Q132 173 132 140Q132 103 158.5 82.5Q185 62 231 62Z"/>
+          <pattern id="hatch" patternUnits="userSpaceOnUse" width="15" height="15" patternTransform="rotate(35)">
+            <path d="M0 0V15" stroke="currentColor" stroke-width="11"/>
+          </pattern>
+        </defs>
+  </svg>
+  <h1>Convert fonts <span>for the web.</span></h1>
+  <p class="lede">Turn OTF, TTF and SVG fonts into WOFF and WOFF2, or turn webfonts back into OTF and TTF.</p>
+  <noscript><p>Turn on JavaScript to convert fonts. The work happens in your browser, not on a server.</p></noscript>
+  <input type="file" multiple hidden accept=".otf,.ttf,.woff,.woff2,.svg" id="picker">
+  <div class="workspace">
+    <button class="sheet proof" id="pick" aria-describedby="privacy">
+      <span class="sheet__head studio-label"><span>Specimen proof sheet</span><span>Max 30 MB each</span></span>
+      <span class="proof__body">
+        <span class="proof__action">
+          <span class="studio-cta">Choose fonts <svg class="plus" aria-hidden="true" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M2 10H18M10 2V18"/></svg></span>
+          <span class="proof__hint">or drop files anywhere on this page</span>
+        </span>
+        <svg class="proof__art" viewBox="0 0 1900 680" aria-hidden="true" fill="none">
+        <path class="proof__lines" d="M0 70H1900M0 600H1900M30 52V88M1870 52V88M30 582V618M1870 582V618"/>
+        <g transform="translate(65 600) scale(1 -1)">
+          <use href="#letter" stroke="currentColor" stroke-width="4"/>
+          <g class="proof__nodes"><rect x="216" y="-19" width="14" height="14"/><rect x="85.5" y="19" width="14" height="14"/><rect x="37" y="125" width="14" height="14"/><rect x="77" y="232" width="14" height="14"/><rect x="204" y="287" width="14" height="14"/><rect x="392" y="322" width="14" height="14"/><rect x="360.5" y="422" width="14" height="14"/><rect x="266" y="455" width="14" height="14"/><rect x="179" y="430.5" width="14" height="14"/><rect x="135" y="360" width="14" height="14"/><rect x="46" y="367" width="14" height="14"/><rect x="118.5" y="488.5" width="14" height="14"/><rect x="266" y="535" width="14" height="14"/><rect x="422" y="477.5" width="14" height="14"/><rect x="476" y="319" width="14" height="14"/><rect x="476" y="100" width="14" height="14"/><rect x="482.5" y="74.5" width="14" height="14"/><rect x="504" y="67" width="14" height="14"/><rect x="525" y="67" width="14" height="14"/><rect x="525" y="-7" width="14" height="14"/><rect x="512" y="-8.5" width="14" height="14"/><rect x="493" y="-9" width="14" height="14"/><rect x="434.5" y="2.5" width="14" height="14"/><rect x="402" y="38.5" width="14" height="14"/><rect x="392" y="103" width="14" height="14"/><rect x="402" y="101" width="14" height="14"/><rect x="368" y="39.5" width="14" height="14"/><rect x="301" y="-3.5" width="14" height="14"/><rect x="216" y="-19" width="14" height="14"/><rect x="224" y="55" width="14" height="14"/><rect x="314.5" y="75.5" width="14" height="14"/><rect x="372" y="131.5" width="14" height="14"/><rect x="392" y="211" width="14" height="14"/><rect x="392" y="249" width="14" height="14"/><rect x="220" y="217" width="14" height="14"/><rect x="145.5" y="186.5" width="14" height="14"/><rect x="125" y="133" width="14" height="14"/><rect x="151.5" y="75.5" width="14" height="14"/><rect x="224" y="55" width="14" height="14"/></g>
+          <use href="#letter" x="600" fill="url(#hatch)"/>
+          <use href="#letter" x="1200" fill="currentColor"/>
+        </g>
+        <text x="0" y="46">X-height</text><text x="0" y="652">Baseline</text>
+      </svg>
+      </span>
+    </button>
+    <section class="results" aria-labelledby="summary" hidden>
+      <div class="batch">
+        <div class="batch__summary">
+          <h2 id="summary"></h2>
+          <p id="detail"></p>
+        </div>
+        <div class="batch__actions">
+          <button class="text-link" id="add">Add fonts</button>
+          <button class="text-link" id="reset">Clear</button>
+          <button class="studio-cta" id="zip">Download ZIP <svg aria-hidden="true" width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+  <path d="M3 12H20M13 5l7 7-7 7" transform="rotate(90 12 12)" />
+</svg></button>
+        </div>
+        <span class="batch__meter" aria-hidden="true"></span>
+      </div>
+      <div class="sheet">
+        <div class="sheet__head">
+          <label class="specimen-field"><span class="studio-label">Specimen</span>
+            <input id="specimen" type="text" autocomplete="off" spellcheck="false" aria-label="Specimen text" placeholder="Hamburgefontsiv 0123456789"></label>
+          <div class="sizes studio-label" role="group" aria-label="Specimen size">
+            <button data-size-choice="list" aria-pressed="false">List</button>
+            <button data-size-choice="s" aria-pressed="false" aria-label="Small">S</button>
+            <button data-size-choice="m" aria-pressed="true" aria-label="Medium">M</button>
+            <button data-size-choice="l" aria-pressed="false" aria-label="Large">L</button>
+          </div>
+        </div>
+        <ol role="list" id="list" data-size="m"></ol>
+      </div>
+    </section>
+    <p class="privacy" id="privacy">Your fonts and their names stay in your browser.</p>
+  </div>
+  <section class="terms" aria-labelledby="terms-title">
+    <h2 class="studio-rule" id="terms-title">Font licensing</h2>
+    <p>This tool is for personal use. Make sure you have the rights or licenses to convert and use each font. You’re responsible for following any restrictions. All rights stay with the owners or licensees.</p>
+  </section>
+  <div class="drag" hidden><h2>Drop fonts to convert</h2><p>OTF, TTF, WOFF, WOFF2 or SVG</p></div>
+  <div class="sr-only" role="status" id="status"></div>
+  <div class="sr-only" role="alert" id="alert"></div>
+</main>
+<footer class="container">
+  <div class="bar">
+    <a class="studio" href="https://designxdevelop.com/"><span class="wordmark">Design<svg width="40" height="32" viewBox="0 0 40 32" fill="currentColor" aria-hidden="true">
+  <path d="M0 0H5C14.4 0 18.8 6.5 18.8 16S14.4 32 5 32H0L11.5 16Z" />
+  <path d="M0 0H5C14.4 0 18.8 6.5 18.8 16S14.4 32 5 32H0L11.5 16Z" transform="translate(40 0) scale(-1 1)" />
+</svg><span class="sr-only"> X </span>Develop</span></a>
+    <a href="https://designxdevelop.com/contact/">Contact</a>
+    <a href="https://designxdevelop.com/privacy/">Privacy</a>
+    <a href="https://designxdevelop.com/privacy/#analytics-preferences">Analytics settings</a>
+  </div>
+</footer>
+<aside class="consent" id="consent" aria-label="Analytics consent" hidden>
+  <div>
+    <p>Allow site analytics?</p>
+    <a href="https://designxdevelop.com/privacy/">Privacy policy</a>
+  </div>
+  <div class="consent__actions">
+    <button value="declined">Decline</button>
+    <button value="accepted">Accept</button>
+  </div>
+</aside>
+</body>
+</html>
