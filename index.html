@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Webfont Converter</title>
+    <link rel="icon" href="data:," />
+    <meta name="description" content="Convert OTF and TTF files to WOFF and WOFF2 in your browser. Download webfonts individually or as a ZIP." />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Webfont Converter</h1>
+      <p class="intro">Convert OTF or TTF to WOFF and WOFF2.<br />Your fonts stay on this device.</p>
+      <section aria-label="Convert fonts">
+        <label class="picker">
+          <input type="file" multiple accept=".otf,.ttf" aria-label="Choose fonts" aria-describedby="hint" />
+          <span class="action">Choose fonts</span>
+          <span id="hint">or drop files here · 32 MB per font</span>
+        </label>
+        <div class="summary">
+          <p role="status"></p>
+          <a id="zip" class="action" download="webfonts.zip" hidden>Download ZIP</a>
+        </div>
+        <progress aria-label="Conversion progress" hidden></progress>
+        <div role="alert"></div>
+        <ul aria-label="Fonts"></ul>
+      </section>
+      <noscript>Enable JavaScript to convert fonts in your browser.</noscript>
+    </main>
+    <footer>
+      <p>For personal use only. Only convert fonts you have permission to use.
+        You’re responsible for following each font’s license and copyright restrictions.
+        All rights remain with the owners and licensees.</p>
+      <p>Created by <a href="https://www.linkedin.com/in/austinthesing">Austin Thesing</a> / <a href="https://twitter.com/austinthesing">@austinthesing</a></p>
+    </footer>
+  </body>
+</html>
