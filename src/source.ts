@@ -9,7 +9,7 @@ const tooBig = () => new Error("This font is over the 30 MB limit once unpacked.
 /** Turns any supported source into plain OTF or TTF bytes, and says which other formats to make from it. */
 export async function readSource(
   buffer: ArrayBuffer,
-): Promise<{ sfnt: ArrayBuffer; formats: Format[] }> {
+): Promise<{ sfnt: ArrayBuffer; formats: Format[]; note?: string }> {
   const start = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(4096, buffer.byteLength)));
   if (start.startsWith("wOFF")) {
     const sfnt = unpackWoff(buffer);
@@ -20,7 +20,7 @@ export async function readSource(
     return { sfnt, formats: [desktop(sfnt), "woff"] };
   }
   if (/^\s*<(\?xml|!doctype svg|!--|svg)/i.test(start.replace("\ufeff", "")))
-    return { sfnt: await svgToTtf(buffer), formats: ["ttf", "woff", "woff2"] };
+    return { ...(await svgToTtf(buffer)), formats: ["ttf", "woff", "woff2"] };
   return { sfnt: buffer, formats: ["woff", "woff2"] };
 }
 
@@ -100,6 +100,14 @@ export function unpackWoff(buffer: ArrayBuffer) {
       for (const [j, value] of [tag, checksum, to, length].entries())
         target.setUint32(12 + 16 * i + 4 * j, value);
     });
+  // Some WOFF tools move tables, which makes the checksum of the whole font wrong.
+  const head = tables.find((table) => table.tag === 0x68656164);
+  if (head && head.length >= 12) {
+    target.setUint32(head.target + 8, 0);
+    let sum = 0;
+    for (let i = 0; i < size; i += 4) sum = (sum + target.getUint32(i)) >>> 0;
+    target.setUint32(head.target + 8, 0xb1b0afba - sum);
+  }
   return out.buffer;
 }
 
@@ -119,7 +127,9 @@ async function svgToTtf(buffer: ArrayBuffer) {
       /\sd\s*=/.test(attributes) ? glyph : `<glyph d=""${attributes}/>`,
     );
     const { buffer: bytes } = svg2ttf(source, { description: "Converted from an SVG font", url: " " });
-    return new Uint8Array(bytes).buffer;
+    // svg2ttf leaves kerning out.
+    const note = /<[hv]kern[\s/]/.test(svg) ? "The kerning in this SVG font can’t be converted." : undefined;
+    return { sfnt: new Uint8Array(bytes).buffer, note };
   } catch {
     throw damaged();
   }
@@ -131,22 +141,30 @@ export function readCharacters(sfnt: ArrayBuffer) {
   const cmap = readFont(sfnt).tables.find((table) => table.tag === "cmap")?.bytes;
   if (!cmap) return codes;
   const view = new DataView(cmap.buffer, cmap.byteOffset, cmap.length);
+  // A bad table can list the same ranges again and again. Real fonts stay far below this.
+  let steps = 0;
+  const step = () => {
+    if (++steps > 2_000_000) throw damaged();
+  };
   try {
     for (let i = 0; i < view.getUint16(2); i++) {
       const platform = view.getUint16(4 + 8 * i);
       const encoding = view.getUint16(6 + 8 * i);
       const at = view.getUint32(8 + 8 * i);
       const format = view.getUint16(at);
+      step();
       if (platform !== 0 && platform !== 3) continue;
       if (format === 4) {
         const segments = view.getUint16(at + 6);
         for (let s = 0; s < segments; s += 2) {
+          step();
           const end = view.getUint16(at + 14 + s);
           const start = view.getUint16(at + 16 + segments + s);
           const delta = view.getUint16(at + 16 + 2 * segments + s);
           const rangeAt = at + 16 + 3 * segments + s;
           const range = view.getUint16(rangeAt);
           for (let code = start; code <= end && code < 0xffff; code++) {
+            step();
             const glyph = range ? view.getUint16(rangeAt + range + 2 * (code - start)) : code + delta;
             if (!(glyph & 0xffff)) continue;
             codes.add(code);
@@ -157,9 +175,13 @@ export function readCharacters(sfnt: ArrayBuffer) {
         }
       } else if (format === 12) {
         for (let g = 0; g < view.getUint32(at + 12); g++) {
+          step();
           const start = view.getUint32(at + 16 + 12 * g);
           const end = Math.min(view.getUint32(at + 20 + 12 * g), 0x10ffff);
-          for (let code = start; code <= end; code++) codes.add(code);
+          for (let code = start; code <= end; code++) {
+            step();
+            codes.add(code);
+          }
         }
       }
     }

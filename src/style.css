@@ -574,7 +574,8 @@ button.file { color: var(--color-link); background: var(--color-base); transitio
 button.file:is(:hover, :focus-visible) { background: var(--color-surface-overlay); }
 .file.failed, .error { color: var(--color-red); }
 .error { font-size: var(--text-sm); line-height: 1.4; }
-.font > .error { grid-column: 2 / -1; }
+.font > :is(.error, .note) { grid-column: 2 / -1; }
+.note { font-size: var(--text-xs); }
 .font.refused > .error { grid-column: 3 / -1; }
 .font button { scroll-margin-top: 7rem; }
 
@@ -625,7 +626,7 @@ button.file:is(:hover, :focus-visible) { background: var(--color-surface-overlay
   .font { grid-template-columns: minmax(0, 1fr); row-gap: 0.75rem; }
   .font__files { gap: 0.5rem; }
   .font__index { display: none; }
-  .font__name, .font > .error, .font.refused > .error { grid-column: 1 / -1; }
+  .font__name, .font > :is(.error, .note), .font.refused > .error { grid-column: 1 / -1; }
   .file { flex-wrap: wrap; padding-inline: 0.625rem; }
   .font button { scroll-margin-top: 12rem; }
 }

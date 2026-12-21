@@ -104,6 +104,7 @@ function renderRow(font: Font) {
   if (font.error) row.append(element("p", "error", font.error));
   else {
     row.append(element("div", "font__files", ...font.formats.map((format) => cell(font, format))));
+    if (font.note) row.append(element("p", "note", font.note));
     if (!font.canceled) {
       const errors = font.formats.flatMap((format) => {
         const result = font.outputs[format];
@@ -133,7 +134,7 @@ function renderSummary() {
   const running = settled < total;
   const ready = complete + partial;
   const summary = running
-    ? `${settled} of ${fonts(total)} converted`
+    ? `${settled} of ${fonts(total)} done`
     : complete === total
       ? `${fonts(total)} ready`
       : ready
@@ -150,7 +151,11 @@ function renderSummary() {
   setText($("#summary"), summary);
   setText($("#detail"), details.join(" "));
   setText($("#status"), total ? [summary, ...details].join(running ? ". " : " ") : "");
-  setText($("#alert"), failed || (partial && !canceled) ? "Check the errors beside the affected fonts." : "");
+  const problems = all.some(
+    (font) =>
+      font.state === "settled" && !font.canceled && font.formats.some((format) => !output(font, format)),
+  );
+  setText($("#alert"), problems ? "Check the errors beside the affected fonts." : "");
   $("main").classList.toggle("has-fonts", total > 0);
   pick.hidden = total > 0;
   $(".results").hidden = !total;

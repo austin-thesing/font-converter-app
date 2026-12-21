@@ -15,9 +15,9 @@ async function convert(file: File) {
     return reply({ error: "This file can’t be read. If it’s a folder, add the fonts inside it." });
   }
   try {
-    const { sfnt, formats } = await readSource(buffer);
+    const { sfnt, formats, note } = await readSource(buffer);
     const font = readFont(sfnt);
-    reply({ formats, characters: readCharacters(sfnt) });
+    reply({ formats, note, characters: readCharacters(sfnt) });
     for (const format of formats) {
       try {
         const bytes =

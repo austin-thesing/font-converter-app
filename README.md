@@ -37,11 +37,12 @@ assets won’t load. The header and footer link to designxdevelop.com.
 - `src/font.ts` writes WOFF, which is the original tables, compressed. The font is never rebuilt, so
   no features are lost.
 - `src/source.ts` turns every input into OTF or TTF bytes first.
-  - Unpacking a WOFF gives back the font it was made from. Extra WOFF metadata is dropped.
+  - Unpacking a WOFF gives back the font it was made from. Only a wrong checksum or header field is
+    corrected. Extra WOFF metadata is dropped.
   - Unpacking a WOFF2 gives an equivalent font, not the same bytes. Digital signatures are dropped,
     because WOFF2 can’t keep them valid.
-  - SVG fonts are redrawn with TrueType curves and have no hinting. Only the first font in a file is
-    used.
+  - SVG fonts are redrawn with TrueType curves and have no hinting or kerning. The page says so when a
+    font had kerning. Only the first font in a file is used.
 - WOFF2 is made with Google’s encoder at its highest compression. It takes about 2 seconds per MB.
 - The browser must load each result before it is offered as a download.
 - Cancel keeps finished files. Names already in use get a suffix, such as `Foo-ttf.woff2`.

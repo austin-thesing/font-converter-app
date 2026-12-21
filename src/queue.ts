@@ -3,7 +3,7 @@ import { outputName } from "./names";
 export type Format = "otf" | "ttf" | "woff" | "woff2";
 export type Job = { file: File } | { archive: File[] };
 export type Reply =
-  | { formats: Format[]; characters: Set<number> }
+  | { formats: Format[]; characters: Set<number>; note?: string }
   | { format: Format; bytes: Uint8Array<ArrayBuffer> }
   | { format: Format; error: string }
   | { zip: Blob }
@@ -18,6 +18,8 @@ export interface Font {
   formats: Format[];
   /** The characters it can draw, once it has been read. */
   characters?: Set<number>;
+  /** Something that the conversion leaves out. */
+  note?: string;
   /** The whole file was refused. */
   error?: string;
   /** Stopped by the person before every format was done. */
@@ -40,8 +42,8 @@ const newWorker = () => new Worker(new URL("./worker.ts", import.meta.url), { ty
 let faces = 0;
 const loadFace = (bytes: Uint8Array<ArrayBuffer>) =>
   new FontFace(`converted-${faces++}`, bytes).load();
-// A packed webfont needs about twice its own size once it is open.
-const weight = ({ file }: Font) => file.size * (/\.woff2?$/i.test(file.name) ? 2 : 1);
+// ponytail: a WOFF usually unpacks to 2 or 3 times its size. Read the size from its header if that is too rough.
+const weight = ({ file }: Font) => file.size * (/\.woff$/i.test(file.name) ? 3 : 1);
 const guess = (name: string): Format[] => {
   if (/\.woff$/i.test(name)) return ["ttf", "woff2"];
   if (/\.woff2$/i.test(name)) return ["ttf", "woff"];
@@ -105,6 +107,7 @@ export function createQueue(onChange: (font: Font) => void, start = newWorker, l
       if ("formats" in reply) {
         font.formats = reply.formats;
         font.characters = reply.characters;
+        font.note = reply.note;
         pending = new Set(reply.formats);
         return onChange(font);
       }

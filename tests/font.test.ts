@@ -85,7 +85,13 @@ test("a WOFF unpacks to the font it was made from", async () => {
   const original = readFont(fixture());
   const { sfnt, formats } = await readSource(woff(original).buffer);
   expect(formats).toEqual(["ttf", "woff2"]);
-  expect(readFont(sfnt)).toEqual(original);
+  const others = (bytes: ArrayBuffer) => readFont(bytes).tables.filter((table) => table.tag !== "head");
+  expect(others(sfnt)).toEqual(original.tables.filter((table) => table.tag !== "head"));
+  // The whole font has to add up to this number, also when a tool moved the tables.
+  const view = new DataView(sfnt);
+  let sum = 0;
+  for (let i = 0; i < sfnt.byteLength; i += 4) sum = (sum + view.getUint32(i)) >>> 0;
+  expect(sum).toBe(0xb1b0afba);
   const otf = await readSource(woff(readFont(fixture(0x4f54544f))).buffer);
   expect(otf.formats).toEqual(["otf", "woff2"]);
   const broken = woff(original).slice(0, -64).buffer;
@@ -96,11 +102,14 @@ test("a WOFF unpacks to the font it was made from", async () => {
 });
 
 test("an SVG font converts, including blank glyphs and awkward attributes", async () => {
-  const { sfnt, formats } = await readSource(
+  const { sfnt, formats, note } = await readSource(
     svgFont(`<missing-glyph/><glyph unicode=" "/><glyph unicode="&gt;" glyph-name="a>b"></glyph>
       <glyph unicode="A" d="M0 0L250 700L500 0Z"/><glyph unicode="&#xe001;" d="M0 0H500V500H0Z"/>`),
   );
   expect(formats).toEqual(["ttf", "woff", "woff2"]);
+  expect(note).toBeUndefined();
+  const kerned = await readSource(svgFont('<glyph unicode="A" d="M0 0L9 9L9 0Z"/><hkern u1="A" u2="A" k="9"/>'));
+  expect(kerned.note).toContain("kerning");
   expect([...readCharacters(sfnt)].sort((a, b) => a - b)).toEqual([0x20, 0x3e, 0x41, 0xe001]);
   const image = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
   await expect(readSource(image.buffer)).rejects.toThrow("an image");
@@ -119,4 +128,23 @@ test("a WOFF2 unpacks to the same characters and refuses bad files", async () =>
   await expect(readSource(packed.slice(0, 20).buffer)).rejects.toThrow("damaged");
   new DataView(packed.buffer).setUint32(16, 0x7fffffff); // claims to unpack to 2 GB
   await expect(readSource(packed.buffer)).rejects.toThrow("30 MB");
+});
+
+test("a character map that repeats itself is given up on", () => {
+  const font = fixture();
+  const view = new DataView(font);
+  const cmap = 12 + 7 * 16 + 128 * 2;
+  // 12 tables that all point at one range covering every character
+  view.setUint32(cmap, 12);
+  for (let i = 0; i < 12; i++) {
+    view.setUint32(cmap + 4 + 8 * i, 0x0003000a);
+    view.setUint32(cmap + 8 + 8 * i, 100);
+  }
+  view.setUint32(cmap + 100, 0x000c0000);
+  view.setUint32(cmap + 112, 1);
+  view.setUint32(cmap + 116, 0);
+  view.setUint32(cmap + 120, 0x10ffff);
+  const start = performance.now();
+  expect(readCharacters(font).size).toBeGreaterThan(0);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
