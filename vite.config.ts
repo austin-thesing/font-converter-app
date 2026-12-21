@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "./",
-  // Keep the WebAssembly URL relative to its loader in development.
-  optimizeDeps: { include: ["fflate"], exclude: ["brotli-wasm"] },
   worker: { format: "es" },
+  // Vite only finds these once a worker starts, and would then reload the page and lose the fonts.
+  optimizeDeps: { include: ["fflate", "svg2ttf", "woff2-encoder"] },
 });

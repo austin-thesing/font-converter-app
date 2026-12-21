@@ -1,156 +1,233 @@
-import { formats, type Job, outputNames, type Result } from "./jobs";
+import "./theme";
+import { count, createQueue, type Format, type Font, makeZip, output } from "./queue";
 
-function element<T extends HTMLElement>(selector: string) {
-  const node = document.querySelector<T>(selector);
-  if (!node) throw new Error(`Missing element ${selector}`);
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
+const pick = $<HTMLButtonElement>("#pick");
+const picker = $<HTMLInputElement>("#picker");
+const reset = $<HTMLButtonElement>("#reset");
+const zip = $<HTMLButtonElement>("#zip");
+const list = $("#list");
+const specimen = $<HTMLInputElement>("#specimen");
+
+const rows = new Map<Font, HTMLLIElement>();
+const queue = createQueue((font) => {
+  if (font.face) document.fonts.add(font.face);
+  renderRow(font);
+  renderSummary();
+});
+
+function element(tag: string, className = "", ...children: (string | Node)[]) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.append(...children);
   return node;
 }
 
-const input = element<HTMLInputElement>("input");
-const picker = element("label");
-const status = element('[role="status"]');
-const alert = element('[role="alert"]');
-const progress = element<HTMLProgressElement>("progress");
-const list = element("ul");
-const zip = element<HTMLAnchorElement>("#zip");
+const size = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+const fonts = (n: number) => `${n} ${n === 1 ? "font" : "fonts"}`;
 
-// A fresh worker per font releases the WASM heap and isolates failures.
-// A stalled codec cannot block later files or erase an earlier good result.
-function run(job: Job, receive: (result: Result) => void) {
-  return new Promise<void>((resolve) => {
-    let worker: Worker | undefined;
-    let remaining = "file" in job ? formats.length : 1;
-    const timeout = setTimeout(() => finish({ error: "Processing timed out." }), 30000);
-    function finish(result: Result) {
-      if (!remaining) return;
-      receive(result);
-      if ("format" in result && --remaining > 0) return;
-      remaining = 0;
-      clearTimeout(timeout);
-      worker?.terminate();
-      resolve();
-    }
-    try {
-      worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-      worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
-      worker.onerror = worker.onmessageerror = () =>
-        finish({ error: "Processing stopped unexpectedly. Try again." });
-      worker.postMessage(job);
-    } catch {
-      finish({ error: "Couldn’t start local processing. Try another browser." });
-    }
-  });
+function save(file: File) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  // Safari may still be asking where to save it.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-function size(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.ceil(bytes / 1024)} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+/** What to show in the font itself, using only characters that it has. */
+function preview({ characters }: Font): { text: string; note?: string } {
+  if (!characters?.size) return { text: "" };
+  const has = (text: string) =>
+    [...text].every((char) => !char.trim() || characters.has(char.codePointAt(0) as number));
+  const typed = specimen.value.trim();
+  if (typed) return { text: typed, note: has(typed) ? undefined : "This font doesn’t have all of these characters." };
+  const usual = [specimen.placeholder, "Hamburgefontsiv", "HAMBURGEFONTSIV", "0123456789"].find(has);
+  if (usual) return { text: usual };
+  const own = [...characters].map((code) => String.fromCodePoint(code));
+  const letters = own.filter((char) => /\p{L}/u.test(char));
+  if (letters.length > 3) return { text: letters.slice(0, 14).join("") };
+  // Icon fonts keep their icons in the private use area, and often leave ordinary characters blank.
+  const icons = own.filter((char) => /\p{Co}/u.test(char));
+  const marks = own.filter((char) => /[\p{L}\p{N}\p{S}\p{P}]/u.test(char));
+  return { text: (icons.length ? icons : marks).slice(0, 14).join(" ") };
 }
 
-function errorMessage(row: Element, message: string) {
-  const error = document.createElement("p");
-  error.className = "error";
-  error.textContent = message;
-  row.append(error);
+function renderSpecimen(font: Font, name: Element) {
+  for (const old of name.querySelectorAll(".specimen, .specimen-note")) old.remove();
+  if (font.error) return;
+  const { text, note } = font.face ? preview(font) : { text: "" };
+  const line = element("p", "specimen", text);
+  line.setAttribute("aria-hidden", "true");
+  line.dir = "auto";
+  if (font.face) line.style.fontFamily = `"${font.face.family}"`;
+  name.append(line);
+  if (note) name.append(element("p", "specimen-note", note));
 }
 
-async function convert(files: File[]) {
-  if (!files.length || input.disabled) return;
-  input.disabled = true;
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[download][href]")) {
-    URL.revokeObjectURL(link.href);
+function cell(font: Font, format: Format) {
+  // Only the file itself says whether a webfont holds an OTF or a TTF.
+  const known = font.characters || format.startsWith("woff") || /\.svg$/i.test(font.file.name);
+  const label = element("span", "studio-label", known ? format.toUpperCase() : "OTF/TTF");
+  const file = output(font, format);
+  if (file) {
+    const button = element("button", "file", label, element("span", "file__size", size(file.size)));
+    button.append($("#zip svg").cloneNode(true));
+    button.title = file.name;
+    button.setAttribute("aria-label", `Download ${file.name}, ${size(file.size)}`);
+    button.onclick = () => save(file);
+    return button;
   }
-  zip.hidden = true;
-  zip.removeAttribute("href");
-  alert.textContent = "";
-  list.replaceChildren();
-  progress.max = files.length * formats.length;
-  progress.value = 0;
-  progress.hidden = false;
+  if (font.state === "waiting") return element("div", "file", label, "Waiting…");
+  if (font.state === "converting" && !font.outputs[format])
+    return element("div", "file", label, "Converting…");
+  if (font.canceled) return element("div", "file", label, "Canceled");
+  return element("div", "file failed", label, "Failed");
+}
 
-  const names = outputNames(files);
-  const downloads: File[] = [];
-  let failures = 0;
-  const rows = files.map((file) => {
-    const row = document.createElement("li");
-    const title = document.createElement("strong");
-    title.textContent = file.name;
-    row.append(title, " · ", size(file.size), document.createElement("br"));
-    list.append(row);
-    return row;
-  });
+function renderRow(font: Font) {
+  const row = element("li", font.error ? "font refused" : "font") as HTMLLIElement;
+  const old = rows.get(font);
+  const index = old ? (old.dataset.index as string) : String(rows.size + 1).padStart(2, "0");
+  row.dataset.index = index;
+  const heading = element("div", "", element("h3", "", font.file.name));
+  heading.append(element("small", "", size(font.file.size)));
+  if (font.name !== font.file.name.replace(/\.[^.]*$/, ""))
+    heading.append(element("small", "", `Saves as ${font.name}`));
+  const name = element("div", "font__name", heading);
+  renderSpecimen(font, name);
+  const number = element("span", "font__index", index);
+  number.setAttribute("aria-hidden", "true");
+  row.append(number, name);
 
-  for (const [i, file] of files.entries()) {
-    const row = rows[i];
-    let failed = false;
-    status.textContent = `Converting ${i + 1} of ${files.length} · ${file.name}`;
-    if (file.size > 32 * 1024 * 1024 || !/\.(otf|ttf)$/i.test(file.name)) {
-      errorMessage(row, "Choose an OTF or TTF file up to 32 MB.");
-      failed = true;
-    } else {
-      await run({ file }, (result) => {
-        if ("error" in result) {
-          failed = true;
-          errorMessage(row, result.error);
-        } else if ("blob" in result) {
-          const name = `${names[i]}.${result.format}`;
-          const link = document.createElement("a");
-          link.download = name;
-          link.href = URL.createObjectURL(result.blob);
-          link.textContent = `${result.format.toUpperCase()} · ${size(result.blob.size)}`;
-          link.setAttribute("aria-label", `Download ${name}, ${size(result.blob.size)}`);
-          row.append(link);
-          downloads.push(new File([result.blob], name));
-        }
-        if ("format" in result) progress.value++;
+  if (font.error) row.append(element("p", "error", font.error));
+  else {
+    row.append(element("div", "font__files", ...font.formats.map((format) => cell(font, format))));
+    if (!font.canceled) {
+      const errors = font.formats.flatMap((format) => {
+        const result = font.outputs[format];
+        return result && "error" in result ? [result.error] : [];
       });
-    }
-    progress.value = (i + 1) * formats.length;
-    if (failed) {
-      failures++;
-      alert.textContent = `${failures} ${failures === 1 ? "font has" : "fonts have"} errors. See details below.`;
+      const spare = font.formats.filter((format) => output(font, format));
+      if (errors.length && spare.length)
+        errors.push(`You can still use the ${spare.join(" and ").toUpperCase().replace(" AND ", " and ")}.`);
+      if (errors.length) row.append(element("p", "error", [...new Set(errors)].join(" ")));
     }
   }
 
-  progress.hidden = true;
-  // A stored ZIP needs space for both its input and output in worker memory.
-  const total = downloads.reduce((bytes, file) => bytes + file.size, 0);
-  if (total > 128 * 1024 * 1024 || downloads.length > 65535) {
-    errorMessage(
-      alert,
-      "Too much data for one ZIP. Download individually or convert smaller batches.",
-    );
-  } else if (downloads.length) {
-    status.textContent = "Preparing ZIP…";
-    await run({ archive: downloads }, (result) => {
-      if ("zip" in result) {
-        zip.href = URL.createObjectURL(result.zip);
-        zip.hidden = false;
-      } else if ("error" in result) {
-        errorMessage(alert, result.error);
-      }
-    });
-  }
-  status.textContent = downloads.length
-    ? `${downloads.length} ${downloads.length === 1 ? "webfont" : "webfonts"} ready`
-    : "No webfonts created";
-  input.disabled = false;
+  const focused = old?.contains(document.activeElement) && document.activeElement?.getAttribute("title");
+  if (old) old.replaceWith(row);
+  else list.append(row);
+  rows.set(font, row);
+  if (focused) row.querySelector<HTMLElement>(`[title="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
-input.onchange = () => {
-  const files = Array.from(input.files ?? []);
-  input.value = "";
-  void convert(files);
+function setText(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function renderSummary() {
+  const all = [...queue.fonts];
+  const { total, settled, complete, partial, failed, canceled } = count(all);
+  const running = settled < total;
+  const ready = complete + partial;
+  const summary = running
+    ? `${settled} of ${fonts(total)} converted`
+    : complete === total
+      ? `${fonts(total)} ready`
+      : ready
+        ? `${complete} of ${fonts(total)} ${partial ? "fully " : ""}converted`
+        : "No fonts converted";
+  const refused = all.filter((font) => font.error).length;
+  const details = [
+    partial && `${fonts(partial)} ${partial === 1 ? "is" : "are"} missing a format.`,
+    refused && `${fonts(refused)} couldn’t be read.`,
+    failed - refused && `${fonts(failed - refused)} failed.`,
+    canceled && `${fonts(canceled)} canceled.`,
+  ].filter(Boolean);
+
+  setText($("#summary"), summary);
+  setText($("#detail"), details.join(" "));
+  setText($("#status"), total ? [summary, ...details].join(running ? ". " : " ") : "");
+  setText($("#alert"), failed || (partial && !canceled) ? "Check the errors beside the affected fonts." : "");
+  $("main").classList.toggle("has-fonts", total > 0);
+  pick.hidden = total > 0;
+  $(".results").hidden = !total;
+  zip.hidden = running || !ready;
+  setText(reset, running ? "Cancel" : "Clear");
+  $(".batch__meter").style.width = `${total ? (100 * settled) / total : 0}%`;
+}
+
+function add(files: File[]) {
+  if (!files.length) return;
+  const first = !queue.fonts.length;
+  queue.add(files);
+  if (first) $("#add").focus();
+}
+
+pick.onclick = $("#add").onclick = () => picker.click();
+picker.onchange = () => {
+  add([...(picker.files ?? [])]);
+  picker.value = "";
 };
 
-picker.ondragover = (event) => {
-  event.preventDefault();
-  if (!input.disabled) picker.classList.add("over");
+reset.onclick = () => {
+  if (count([...queue.fonts]).settled < queue.fonts.length) return queue.cancel();
+  for (const { face } of queue.fonts) if (face) document.fonts.delete(face);
+  queue.clear();
+  rows.clear();
+  list.replaceChildren();
+  renderSummary();
+  setText($("#status"), "Cleared.");
+  pick.focus();
 };
-picker.ondragleave = () => picker.classList.remove("over");
-picker.ondrop = (event) => {
-  event.preventDefault();
-  picker.classList.remove("over");
-  void convert(Array.from(event.dataTransfer?.files ?? []));
+
+zip.onclick = async () => {
+  zip.disabled = true;
+  try {
+    const files = queue.fonts.flatMap((font) => font.formats.flatMap((format) => output(font, format) ?? []));
+    save(new File([await makeZip(files)], "webfonts.zip", { type: "application/zip" }));
+  } catch {
+    const message = "The ZIP could not be made. Download the files one at a time.";
+    setText($("#detail"), message);
+    setText($("#alert"), message);
+  }
+  zip.disabled = false;
 };
+
+specimen.oninput = () => {
+  for (const [font, row] of rows) renderSpecimen(font, row.querySelector(".font__name") as Element);
+};
+const sizes = document.querySelectorAll<HTMLButtonElement>("[data-size-choice]");
+for (const button of sizes)
+  button.onclick = () => {
+    list.dataset.size = button.dataset.sizeChoice;
+    for (const other of sizes) other.setAttribute("aria-pressed", String(other === button));
+  };
+
+const overlay = $(".drag");
+const art = $(".proof__art").cloneNode(true) as Element;
+art.querySelector("defs")?.remove(); // The page’s own drawing defines these ids.
+overlay.prepend(art);
+let depth = 0;
+function drag(active: boolean) {
+  overlay.hidden = !active;
+  if (!active) depth = 0;
+}
+const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
+document.addEventListener("dragenter", (event) => {
+  if (hasFiles(event) && ++depth === 1) drag(true);
+});
+document.addEventListener("dragover", (event) => {
+  if (hasFiles(event)) event.preventDefault();
+});
+document.addEventListener("dragleave", (event) => {
+  if (hasFiles(event) && --depth <= 0) drag(false);
+});
+document.addEventListener("drop", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  drag(false);
+  add([...(event.dataTransfer?.files ?? [])]);
+});

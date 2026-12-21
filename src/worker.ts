@@ -1,47 +1,59 @@
-import { zipSync } from "fflate";
-import { readFont, woff, woff2 } from "./font";
-import { formats, type Job, type Result } from "./jobs";
+import { Zip, ZipPassThrough } from "fflate";
+import { compress } from "woff2-encoder";
+import { readFont, woff } from "./font";
+import type { Job, Reply } from "./queue";
+import { readCharacters, readSource } from "./source";
 
-function send(message: Result) {
-  self.postMessage(message);
-}
+const reply = (message: Reply, transfer: Transferable[] = []) =>
+  self.postMessage(message, { transfer });
 
 async function convert(file: File) {
-  let font: ReturnType<typeof readFont>;
+  let buffer: ArrayBuffer;
   try {
-    font = readFont(await file.arrayBuffer());
+    buffer = await file.arrayBuffer();
   } catch {
-    send({ error: "Couldn’t read this font. Choose a valid OTF or TTF file." });
-    return;
+    return reply({ error: "This file can’t be read. If it’s a folder, add the fonts inside it." });
   }
-
-  for (const format of formats) {
-    try {
-      let bytes: Uint8Array<ArrayBuffer>;
-      if (format === "woff") {
-        bytes = woff(font);
-      } else {
-        const brotli = await (await import("brotli-wasm")).default;
-        bytes = woff2(font, (data) => brotli.compress(data, { quality: 5 }));
+  try {
+    const { sfnt, formats } = await readSource(buffer);
+    const font = readFont(sfnt);
+    reply({ formats, characters: readCharacters(sfnt) });
+    for (const format of formats) {
+      try {
+        const bytes =
+          format === "woff2"
+            ? new Uint8Array(await compress(sfnt))
+            : format === "woff"
+              ? woff(font)
+              : new Uint8Array(sfnt.slice(0));
+        reply({ format, bytes }, [bytes.buffer]);
+      } catch {
+        reply({ format, error: `The ${format.toUpperCase()} could not be made.` });
       }
-      // Let the browser reject broken font internals before offering a download.
-      await new FontFace("Validation", bytes).load();
-      send({ format, blob: new Blob([bytes], { type: `font/${format}` }) });
-    } catch {
-      send({ format, error: `Couldn’t create a usable ${format.toUpperCase()} file.` });
     }
+  } catch (error) {
+    reply({ error: (error as Error).message });
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<Job>) => {
-  if ("file" in data) return convert(data.file);
-  try {
-    const entries: Record<string, Uint8Array> = {};
-    for (const file of data.archive) entries[file.name] = new Uint8Array(await file.arrayBuffer());
-    // The webfonts are already compressed.
-    const zip = zipSync(entries, { level: 0 });
-    send({ zip: new Blob([zip], { type: "application/zip" }) });
-  } catch {
-    send({ error: "Couldn’t create the ZIP. Download the files individually." });
+/** Reads one file at a time, so memory holds the archive once rather than twice. */
+async function archive(files: File[]) {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  const zip = new Zip((error, chunk) => {
+    if (error) throw error;
+    chunks.push(chunk as Uint8Array<ArrayBuffer>);
+  });
+  for (const file of files) {
+    // Webfonts are already compressed.
+    const entry = new ZipPassThrough(file.name);
+    zip.add(entry);
+    entry.push(new Uint8Array(await file.arrayBuffer()), true);
   }
-};
+  zip.end();
+  reply({ zip: new Blob(chunks, { type: "application/zip" }) });
+}
+
+self.onmessage = ({ data }: MessageEvent<Job>) =>
+  "file" in data
+    ? convert(data.file)
+    : archive(data.archive).catch(() => reply({ error: "The ZIP could not be made." }));
