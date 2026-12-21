@@ -212,9 +212,7 @@ for (const button of sizes)
   };
 
 const overlay = $(".drag");
-const art = $(".proof__art").cloneNode(true) as Element;
-art.querySelector("defs")?.remove(); // The page’s own drawing defines these ids.
-overlay.prepend(art);
+overlay.prepend($(".proof__art").cloneNode(true));
 let depth = 0;
 function drag(active: boolean) {
   overlay.hidden = !active;

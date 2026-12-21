@@ -74,6 +74,7 @@ test("output names are distinct and safe on every OS", () => {
     "Foo", "Foo-ttf", "foo-ttf-2", "caf\u00e9", "cafe\u0301-ttf", "-x", "CON-font", "font",
   ]);
   expect(outputName(`${"a".repeat(300)}.ttf`, taken)).toHaveLength(100);
+  expect(outputName("Foo.a:b", taken)).toBe("Foo-font");
 });
 
 const svgFont = (glyphs: string) =>
@@ -99,11 +100,18 @@ test("a WOFF unpacks to the font it was made from", async () => {
   const huge = woff(original);
   new DataView(huge.buffer).setUint32(44 + 12, 0x7fffffff); // claims 2 GB for one table
   await expect(readSource(huge.buffer)).rejects.toThrow("30 MB");
+  const longer = woff(original); // holds more data than it says
+  new DataView(longer.buffer).setUint32(44 + 12, 100);
+  await expect(readSource(longer.buffer)).rejects.toThrow("damaged");
+  const shared = woff(original); // two tables use the same data
+  const directory = new DataView(shared.buffer);
+  directory.setUint32(44 + 20 + 4, directory.getUint32(44 + 4));
+  await expect(readSource(shared.buffer)).rejects.toThrow("damaged");
 });
 
 test("an SVG font converts, including blank glyphs and awkward attributes", async () => {
   const { sfnt, formats, note } = await readSource(
-    svgFont(`<missing-glyph/><glyph unicode=" "/><glyph unicode="&gt;" glyph-name="a>b"></glyph>
+    svgFont(`<missing-glyph/><glyph unicode=" " glyph-name="space d=0"/><glyph unicode="&gt;" glyph-name="a>b"></glyph>
       <glyph unicode="A" d="M0 0L250 700L500 0Z"/><glyph unicode="&#xe001;" d="M0 0H500V500H0Z"/>`),
   );
   expect(formats).toEqual(["ttf", "woff", "woff2"]);
@@ -130,21 +138,28 @@ test("a WOFF2 unpacks to the same characters and refuses bad files", async () =>
   await expect(readSource(packed.buffer)).rejects.toThrow("30 MB");
 });
 
-test("a character map that repeats itself is given up on", () => {
-  const font = fixture();
-  const view = new DataView(font);
-  const cmap = 12 + 7 * 16 + 128 * 2;
-  // 12 tables that all point at one range covering every character
-  view.setUint32(cmap, 12);
-  for (let i = 0; i < 12; i++) {
-    view.setUint32(cmap + 4 + 8 * i, 0x0003000a);
-    view.setUint32(cmap + 8 + 8 * i, 100);
-  }
-  view.setUint32(cmap + 100, 0x000c0000);
-  view.setUint32(cmap + 112, 1);
-  view.setUint32(cmap + 116, 0);
-  view.setUint32(cmap + 120, 0x10ffff);
-  const start = performance.now();
-  expect(readCharacters(font).size).toBeGreaterThan(0);
-  expect(performance.now() - start).toBeLessThan(1000);
+test("a bad character map can’t stall the preview or hide a good one", () => {
+  const map = (entries: [number, number, number][], groups: [number, number][]) => {
+    const font = fixture();
+    const view = new DataView(font);
+    const cmap = 12 + 7 * 16 + 128 * 2;
+    view.setUint32(cmap, entries.length);
+    entries.forEach(([platform, encoding, at], i) => {
+      view.setUint16(cmap + 4 + 8 * i, platform);
+      view.setUint16(cmap + 6 + 8 * i, encoding);
+      view.setUint32(cmap + 8 + 8 * i, at);
+    });
+    view.setUint32(cmap + 64, 0x000c0000);
+    view.setUint32(cmap + 76, groups.length);
+    groups.forEach(([start, end], i) => {
+      view.setUint32(cmap + 80 + 12 * i, start);
+      view.setUint32(cmap + 84 + 12 * i, end);
+    });
+    return readCharacters(font);
+  };
+  const all: [number, number] = [0, 0x10ffff];
+  expect(map([[3, 10, 64]], [all, all, all, all]).size).toBeLessThan(600_000);
+  // An old Mac table and a broken Unicode one come first.
+  expect([...map([[1, 0, 9999], [3, 1, 9999], [3, 10, 64]], [[65, 66]])]).toEqual([65, 66]);
+  expect(map([[3, 2, 64]], [[65, 66]]).size).toBe(0); // Shift JIS codes are not Unicode
 });

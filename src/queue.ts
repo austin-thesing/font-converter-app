@@ -139,8 +139,13 @@ export function createQueue(onChange: (font: Font) => void, start = newWorker, l
 
     try {
       worker = start();
-      worker.onmessage = ({ data }: MessageEvent<Reply>) => void receive(data);
-      worker.onerror = worker.onmessageerror = () => stop("The converter stopped unexpectedly.");
+      let received: Promise<unknown> = Promise.resolve();
+      worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+        received = Promise.all([received, receive(data)]);
+      };
+      // A format that arrived before the crash may still be loading.
+      worker.onerror = worker.onmessageerror = () =>
+        received.then(() => stop("The converter stopped unexpectedly."));
       worker.postMessage({ file: font.file } satisfies Job);
     } catch {
       stop("The converter could not start in this browser.");

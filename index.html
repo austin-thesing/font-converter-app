@@ -37,6 +37,15 @@
   </div>
 </header>
 <main class="container page" id="main-content" tabindex="-1">
+  <!-- Shared by the proof sheet and the drag screen. Patterns don’t draw from inside a hidden element. -->
+  <svg class="proof__defs" aria-hidden="true">
+        <defs>
+          <path id="letter" d="M223 -12Q141 -12 92.5 26Q44 64 44 132Q44 200 84 239Q124 278 211 294L399 329Q399 396 367.5 429Q336 462 273 462Q218 462 186 437.5Q154 413 142 367L53 374Q68 449 125.5 495.5Q183 542 273 542Q375 542 429 484.5Q483 427 483 326L483 107Q483 89 489.5 81.5Q496 74 511 74L532 74L532 0Q528 -1 519 -1.5Q510 -2 500 -2Q464 -2 441.5 9.5Q419 21 409 45.5Q399 70 399 110L409 108Q402 74 375 46.5Q348 19 308 3.5Q268 -12 223 -12ZM231 62Q284 62 321.5 82.5Q359 103 379 138.5Q399 174 399 218L399 256L227 224Q173 214 152.5 193.5Q132 173 132 140Q132 103 158.5 82.5Q185 62 231 62Z"/>
+          <pattern id="hatch" patternUnits="userSpaceOnUse" width="15" height="15" patternTransform="rotate(35)">
+            <path d="M0 0V15" stroke="currentColor" stroke-width="11"/>
+          </pattern>
+        </defs>
+  </svg>
   <h1>Convert fonts <span>for the web.</span></h1>
   <p class="lede">Turn OTF, TTF and SVG fonts into WOFF and WOFF2, or turn webfonts back into OTF and TTF.</p>
   <noscript><p>Turn on JavaScript to convert fonts. The work happens in your browser, not on a server.</p></noscript>
@@ -50,12 +59,6 @@
           <span class="proof__hint">or drop files anywhere on this page</span>
         </span>
         <svg class="proof__art" viewBox="0 0 1900 680" aria-hidden="true" fill="none">
-        <defs>
-          <path id="letter" d="M223 -12Q141 -12 92.5 26Q44 64 44 132Q44 200 84 239Q124 278 211 294L399 329Q399 396 367.5 429Q336 462 273 462Q218 462 186 437.5Q154 413 142 367L53 374Q68 449 125.5 495.5Q183 542 273 542Q375 542 429 484.5Q483 427 483 326L483 107Q483 89 489.5 81.5Q496 74 511 74L532 74L532 0Q528 -1 519 -1.5Q510 -2 500 -2Q464 -2 441.5 9.5Q419 21 409 45.5Q399 70 399 110L409 108Q402 74 375 46.5Q348 19 308 3.5Q268 -12 223 -12ZM231 62Q284 62 321.5 82.5Q359 103 379 138.5Q399 174 399 218L399 256L227 224Q173 214 152.5 193.5Q132 173 132 140Q132 103 158.5 82.5Q185 62 231 62Z"/>
-          <pattern id="hatch" patternUnits="userSpaceOnUse" width="15" height="15" patternTransform="rotate(35)">
-            <path d="M0 0V15" stroke="currentColor" stroke-width="11"/>
-          </pattern>
-        </defs>
         <path class="proof__lines" d="M0 70H1900M0 600H1900M30 52V88M1870 52V88M30 582V618M1870 582V618"/>
         <g transform="translate(65 600) scale(1 -1)">
           <use href="#letter" stroke="currentColor" stroke-width="4"/>

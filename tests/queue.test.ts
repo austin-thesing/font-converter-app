@@ -58,8 +58,10 @@ test("one bad font, or a crashed worker, does not stop the rest", async () => {
   const { queue, workers, send, ok } = setup();
   queue.add([file("bad.ttf"), file("crash.ttf"), file("good.ttf")]);
   await send(0, { error: "This is not an OTF or TTF font." });
-  await ok(1, "woff");
+  // The crash comes while the finished WOFF is still loading.
+  workers[1].onmessage?.({ data: { format: "woff", bytes: new Uint8Array(4) } } as MessageEvent<Reply>);
   workers[1].onerror?.({} as ErrorEvent);
+  await tick();
   const last = workers.length - 1;
   await ok(last, "woff");
   await ok(last, "woff2");

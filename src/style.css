@@ -462,6 +462,7 @@ h1 span { color: var(--color-cobalt); white-space: nowrap; }
 .proof__action { display: grid; justify-items: start; gap: var(--space-md); flex-shrink: 0; }
 .proof__hint { color: var(--color-text-secondary); }
 .proof__art { width: 56%; color: var(--color-accent); min-width: 0; }
+.proof__defs { position: absolute; width: 0; height: 0; color: var(--color-accent); }
 .proof__nodes { fill: var(--color-surface-raised); stroke: currentColor; stroke-width: 3; }
 .proof__lines { stroke: var(--color-border-hover); stroke-width: 2; }
 .proof__art text { fill: var(--color-text-muted); font: 500 2.125rem var(--font-mono); letter-spacing: 0.05em; }

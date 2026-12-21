@@ -1,6 +1,7 @@
 /** Output name without an extension: safe on every OS, flat inside a ZIP, and not already taken. */
 export function outputName(fileName: string, taken: Set<string>) {
   const [, stem = fileName, extension = "font"] = /^(.*)\.([^.]*)$/.exec(fileName) ?? [];
+  const suffix = /^(otf|ttf|woff2?|svg)$/i.test(extension) ? extension.toLowerCase() : "font";
   const clean = stem
     .replace(/[\\/:*?"<>|\p{Cc}]/gu, "-")
     .replace(/^[. ]+|[. ]+$/g, "")
@@ -12,7 +13,7 @@ export function outputName(fileName: string, taken: Set<string>) {
   let name = base;
   // Earlier names never change, because those files may already be downloaded.
   for (let n = 1; taken.has(key(name)); n++)
-    name = `${base}-${extension.toLowerCase()}${n > 1 ? `-${n}` : ""}`;
+    name = `${base}-${suffix}${n > 1 ? `-${n}` : ""}`;
   taken.add(key(name));
   return name;
 }

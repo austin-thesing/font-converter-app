@@ -19,7 +19,7 @@ export async function readSource(
     const sfnt = await unpackWoff2(buffer);
     return { sfnt, formats: [desktop(sfnt), "woff"] };
   }
-  if (/^\s*<(\?xml|!doctype svg|!--|svg)/i.test(start.replace("\ufeff", "")))
+  if (/^\s*<(\?xml|!doctype\s+svg|!--|svg)/i.test(start.replace("\ufeff", "")))
     return { ...(await svgToTtf(buffer)), formats: ["ttf", "woff", "woff2"] };
   return { sfnt: buffer, formats: ["woff", "woff2"] };
 }
@@ -59,13 +59,16 @@ export function unpackWoff(buffer: ArrayBuffer) {
   // Keep the original order of the table data.
   tables.sort((a, b) => a.offset - b.offset);
   let size = 12 + 16 * count;
+  let end = directoryEnd;
   for (const table of tables) {
+    // Tables that share data would let a tiny file unpack into a huge one.
     if (
-      table.offset < directoryEnd ||
+      table.offset < end ||
       table.offset + table.packed > buffer.byteLength ||
       table.packed > table.length
     )
       throw damaged();
+    end = table.offset + table.packed;
     table.target = size;
     size += Math.ceil(table.length / 4) * 4;
   }
@@ -87,7 +90,8 @@ export function unpackWoff(buffer: ArrayBuffer) {
     }
     let raw: Uint8Array;
     try {
-      raw = unzlibSync(data, { out: new Uint8Array(length) });
+      // One byte of room to spare, because fflate cuts off longer data without an error.
+      raw = unzlibSync(data, { out: new Uint8Array(length + 1) });
     } catch {
       throw damaged();
     }
@@ -122,17 +126,20 @@ async function svgToTtf(buffer: ArrayBuffer) {
   // The XML parser repairs a cut-off file, which would silently lose characters.
   if (!svg.includes("</font>")) throw damaged();
   const { default: svg2ttf } = await import("svg2ttf");
+  let sfnt: ArrayBuffer;
   try {
     const source = svg.replace(blankGlyph, (glyph, attributes: string) =>
-      /\sd\s*=/.test(attributes) ? glyph : `<glyph d=""${attributes}/>`,
+      /\sd\s*=/.test(attributes.replace(/"[^"]*"|'[^']*'/g, "")) ? glyph : `<glyph d=""${attributes}/>`,
     );
     const { buffer: bytes } = svg2ttf(source, { description: "Converted from an SVG font", url: " " });
-    // svg2ttf leaves kerning out.
-    const note = /<[hv]kern[\s/]/.test(svg) ? "The kerning in this SVG font can’t be converted." : undefined;
-    return { sfnt: new Uint8Array(bytes).buffer, note };
+    sfnt = new Uint8Array(bytes).buffer;
   } catch {
     throw damaged();
   }
+  if (sfnt.byteLength > maxFileSize) throw tooBig();
+  // svg2ttf leaves kerning out.
+  const note = /<[hv]kern[\s/]/.test(svg) ? "The kerning in this SVG font can’t be converted." : undefined;
+  return { sfnt, note };
 }
 
 /** The characters a font can draw, so a preview never shows another font in its place. */
@@ -144,16 +151,21 @@ export function readCharacters(sfnt: ArrayBuffer) {
   // A bad table can list the same ranges again and again. Real fonts stay far below this.
   let steps = 0;
   const step = () => {
-    if (++steps > 2_000_000) throw damaged();
+    if (++steps > 500_000) throw damaged();
   };
-  try {
-    for (let i = 0; i < view.getUint16(2); i++) {
-      const platform = view.getUint16(4 + 8 * i);
-      const encoding = view.getUint16(6 + 8 * i);
-      const at = view.getUint32(8 + 8 * i);
-      const format = view.getUint16(at);
+  const seen = new Set<number>();
+  for (let entry = 4; entry + 8 <= cmap.length && entry < 4 + 8 * view.getUint16(2); entry += 8) {
+    const platform = view.getUint16(entry);
+    const encoding = view.getUint16(entry + 2);
+    const at = view.getUint32(entry + 4);
+    // Only Unicode and symbol tables. Others use older codes, such as Shift JIS.
+    const readable = platform === 0 || (platform === 3 && [0, 1, 10].includes(encoding));
+    const key = platform === 3 && encoding === 0 ? -at : at; // symbol tables are read differently
+    if (!readable || seen.has(key)) continue;
+    seen.add(key);
+    try {
       step();
-      if (platform !== 0 && platform !== 3) continue;
+      const format = view.getUint16(at);
       if (format === 4) {
         const segments = view.getUint16(at + 6);
         for (let s = 0; s < segments; s += 2) {
@@ -184,9 +196,9 @@ export function readCharacters(sfnt: ArrayBuffer) {
           }
         }
       }
+    } catch {
+      // A damaged table only costs the preview. The browser still checks the font itself.
     }
-  } catch {
-    // A damaged table only costs the preview. The browser still checks the font itself.
   }
   return codes;
 }
